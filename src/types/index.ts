@@ -120,8 +120,6 @@ export interface ISettings {
   translationLanguage?: string;
   doNotTranslate: string[];
   canDisplayChatInTitle: boolean;
-  shouldForceHttpTransport?: boolean;
-  shouldAllowHttpTransport?: boolean;
   shouldCollectDebugLogs?: boolean;
   shouldDebugExportedSenders?: boolean;
   shouldWarnAboutSvg?: boolean;

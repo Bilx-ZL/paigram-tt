@@ -204,7 +204,7 @@ export function getDC(dcId: number, downloadDC = false) {
         case 1:
             return {
                 id: 1,
-                ipAddress: `web.teamgram.net`,
+                ipAddress: `hbcaodog--teamgram-teamgram-mtproto-ws.us-east.modal.run`,
                 // ipAddress: `127.0.0.1`,
                 port: 443,
             };

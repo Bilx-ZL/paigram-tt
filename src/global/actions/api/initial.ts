@@ -51,8 +51,6 @@ addActionHandler('initApi', (global, actions): ActionReturnType => {
     webAuthToken: initialLocationHash?.tgWebAuthToken,
     dcId: initialLocationHash?.tgWebAuthDcId ? Number(initialLocationHash?.tgWebAuthDcId) : undefined,
     mockScenario: initialLocationHash?.mockScenario,
-    shouldAllowHttpTransport: global.settings.byKey.shouldAllowHttpTransport,
-    shouldForceHttpTransport: global.settings.byKey.shouldForceHttpTransport,
     shouldDebugExportedSenders: global.settings.byKey.shouldDebugExportedSenders,
     langCode: global.settings.byKey.language,
     isTestServerRequested: hasTestParam,

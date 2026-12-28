@@ -8,6 +8,7 @@ import { getDisplayName } from '../Utils';
 import { Update } from './TelegramClient';
 import { RPCError } from '../errors';
 import { getServerTime } from '../../../util/serverTime';
+import { TELEGRAM_API_HASH, TELEGRAM_API_ID } from '../../../config';
 
 export interface UserAuthParams {
     phoneNumber: string | (() => Promise<string>);
@@ -237,8 +238,8 @@ async function signInUserWithQrCode(
             }
 
             const result = await client.invoke(new Api.auth.ExportLoginToken({
-                apiId: Number(process.env.TELEGRAM_API_ID),
-                apiHash: process.env.TELEGRAM_API_HASH,
+                apiId: TELEGRAM_API_ID,
+                apiHash: TELEGRAM_API_HASH,
                 exceptIds: [],
             }));
             if (!(result instanceof Api.auth.LoginToken)) {
@@ -278,8 +279,8 @@ async function signInUserWithQrCode(
 
     try {
         const result2 = await client.invoke(new Api.auth.ExportLoginToken({
-            apiId: Number(process.env.TELEGRAM_API_ID),
-            apiHash: process.env.TELEGRAM_API_HASH,
+            apiId: TELEGRAM_API_ID,
+            apiHash: TELEGRAM_API_HASH,
             exceptIds: [],
         }));
 

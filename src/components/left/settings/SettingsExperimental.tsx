@@ -25,8 +25,6 @@ type OwnProps = {
 };
 
 type StateProps = {
-  shouldForceHttpTransport?: boolean;
-  shouldAllowHttpTransport?: boolean;
   shouldCollectDebugLogs?: boolean;
   shouldDebugExportedSenders?: boolean;
 };
@@ -34,8 +32,6 @@ type StateProps = {
 const SettingsExperimental: FC<OwnProps & StateProps> = ({
   isActive,
   onReset,
-  shouldForceHttpTransport,
-  shouldAllowHttpTransport,
   shouldCollectDebugLogs,
   shouldDebugExportedSenders,
 }) => {
@@ -125,21 +121,6 @@ const SettingsExperimental: FC<OwnProps & StateProps> = ({
         </ListItem>
 
         <Checkbox
-          label="Allow HTTP Transport"
-          checked={Boolean(shouldAllowHttpTransport)}
-          // eslint-disable-next-line react/jsx-no-bind
-          onCheck={() => setSettingOption({ shouldAllowHttpTransport: !shouldAllowHttpTransport })}
-        />
-
-        <Checkbox
-          label="Force HTTP Transport"
-          disabled={!shouldAllowHttpTransport}
-          checked={Boolean(shouldForceHttpTransport)}
-          // eslint-disable-next-line react/jsx-no-bind
-          onCheck={() => setSettingOption({ shouldForceHttpTransport: !shouldForceHttpTransport })}
-        />
-
-        <Checkbox
           label={lang('DebugMenuEnableLogs')}
           checked={Boolean(shouldCollectDebugLogs)}
           // eslint-disable-next-line react/jsx-no-bind
@@ -175,8 +156,6 @@ const SettingsExperimental: FC<OwnProps & StateProps> = ({
 export default memo(withGlobal(
   (global): StateProps => {
     return {
-      shouldForceHttpTransport: global.settings.byKey.shouldForceHttpTransport,
-      shouldAllowHttpTransport: global.settings.byKey.shouldAllowHttpTransport,
       shouldCollectDebugLogs: global.settings.byKey.shouldCollectDebugLogs,
       shouldDebugExportedSenders: global.settings.byKey.shouldDebugExportedSenders,
     };

@@ -10,7 +10,6 @@ import {
     ConnectionTCPObfuscated,
     MTProtoSender,
     UpdateConnectionState,
-    HttpConnection,
     Connection,
     UpdateServerTimeOffset,
 } from '../network';
@@ -45,14 +44,11 @@ import LocalUpdatePremiumFloodWait from '../../../api/gramjs/updates/UpdatePremi
 
 type TelegramClientParams = {
     connection: typeof Connection;
-    fallbackConnection: typeof Connection;
     useIPV6: boolean;
     timeout: number;
     requestRetries: number;
     connectionRetries: number;
-    connectionRetriesToFallback: number;
     retryDelay: number;
-    retryMainConnectionDelay: number;
     autoReconnect: boolean;
     sequentialUpdates: boolean;
     floodSleepLimit: number;
@@ -67,8 +63,6 @@ type TelegramClientParams = {
     additionalDcsDisabled: boolean;
     dcId: number;
     isTestServerRequested: boolean;
-    shouldAllowHttpTransport: boolean;
-    shouldForceHttpTransport: boolean;
     shouldDebugExportedSenders: boolean;
 };
 
@@ -109,14 +103,11 @@ export type SizeType = typeof sizeTypes[number];
 class TelegramClient {
     static DEFAULT_OPTIONS: Partial<TelegramClientParams> = {
         connection: ConnectionTCPObfuscated,
-        fallbackConnection: HttpConnection,
         useIPV6: false,
         timeout: 10,
         requestRetries: 5,
         connectionRetries: Infinity,
-        connectionRetriesToFallback: 1,
         retryDelay: 1000,
-        retryMainConnectionDelay: 10000,
         autoReconnect: true,
         sequentialUpdates: false,
         floodSleepLimit: 60,
@@ -131,8 +122,6 @@ class TelegramClient {
         additionalDcsDisabled: false,
         dcId: DEFAULT_DC_ID,
         isTestServerRequested: false,
-        shouldAllowHttpTransport: false,
-        shouldForceHttpTransport: false,
         shouldDebugExportedSenders: false,
     };
 
@@ -148,10 +137,6 @@ class TelegramClient {
 
     private _useIPV6: boolean;
 
-    private _shouldForceHttpTransport: boolean;
-
-    private _shouldAllowHttpTransport: boolean;
-
     private _shouldDebugExportedSenders: boolean;
 
     _log: Logger;
@@ -159,8 +144,6 @@ class TelegramClient {
     private floodSleepLimit: number;
 
     private _connection: typeof Connection;
-
-    private _fallbackConnection: typeof Connection;
 
     private _sender?: MTProtoSender;
 
@@ -170,11 +153,7 @@ class TelegramClient {
 
     private _connectionRetries: number;
 
-    private _connectionRetriesToFallback: number;
-
     private _retryDelay: number;
-
-    private _retryMainConnectionDelay: number;
 
     private _timeout: number;
 
@@ -211,8 +190,6 @@ class TelegramClient {
         this.apiHash = apiHash;
         this.defaultDcId = args.dcId || DEFAULT_DC_ID;
         this._useIPV6 = args.useIPV6;
-        this._shouldForceHttpTransport = args.shouldForceHttpTransport;
-        this._shouldAllowHttpTransport = args.shouldAllowHttpTransport;
         this._shouldDebugExportedSenders = args.shouldDebugExportedSenders;
         // this._entityCache = new Set()
         if (typeof args.baseLogger === 'string') {
@@ -237,15 +214,12 @@ class TelegramClient {
 
         this._requestRetries = args.requestRetries;
         this._connectionRetries = args.connectionRetries;
-        this._connectionRetriesToFallback = args.connectionRetriesToFallback;
         this._retryDelay = args.retryDelay || 0;
-        this._retryMainConnectionDelay = args.retryMainConnectionDelay || 0;
 
         this._timeout = args.timeout;
         this._autoReconnect = args.autoReconnect;
 
         this._connection = args.connection;
-        this._fallbackConnection = args.fallbackConnection;
         // TODO add proxy support
 
         this._initWith = (x: unknown) => {
@@ -287,11 +261,7 @@ class TelegramClient {
                 logger: this._log,
                 dcId: this.session.dcId,
                 retries: this._connectionRetries,
-                retriesToFallback: this._connectionRetriesToFallback,
-                shouldForceHttpTransport: this._shouldForceHttpTransport,
-                shouldAllowHttpTransport: this._shouldAllowHttpTransport,
                 delay: this._retryDelay,
-                retryMainConnectionDelay: this._retryMainConnectionDelay,
                 autoReconnect: this._autoReconnect,
                 connectTimeout: this._timeout,
                 authKeyCallback: this._authKeyCallback.bind(this),
@@ -308,15 +278,8 @@ class TelegramClient {
             loggers: this._log,
             isTestServer: this.session.isTestServer,
         });
-        const fallbackConnection = new this._fallbackConnection({
-            ip: this.session.serverAddress,
-            port: this.session.port,
-            dcId: this.session.dcId,
-            loggers: this._log,
-            isTestServer: this.session.isTestServer,
-        });
 
-        const newConnection = await this._sender.connect(connection, false, fallbackConnection);
+        const newConnection = await this._sender.connect(connection, false);
         if (!newConnection) {
             // we're already connected so no need to reset auth key.
             if (!this._loopStarted) {
@@ -357,20 +320,6 @@ class TelegramClient {
 
     setPingCallback(callback: () => Promise<void>) {
         this.pingCallback = callback;
-    }
-
-    async setForceHttpTransport(forceHttpTransport: boolean) {
-        this._shouldForceHttpTransport = forceHttpTransport;
-        await this.disconnect();
-        this._sender = undefined;
-        await this.connect();
-    }
-
-    async setAllowHttpTransport(allowHttpTransport: boolean) {
-        this._shouldAllowHttpTransport = allowHttpTransport;
-        await this.disconnect();
-        this._sender = undefined;
-        await this.connect();
     }
 
     setShouldDebugExportedSenders(shouldDebugExportedSenders: boolean) {
@@ -600,14 +549,7 @@ class TelegramClient {
                     isTestServer: this.session.isTestServer,
                     // Premium DCs are not stable for obtaining auth keys, so need to we first connect to regular ones
                     isPremium: hasAuthKey ? isPremium : false,
-                }), false, new this._fallbackConnection({
-                    ip: dc.ipAddress,
-                    port: dc.port,
-                    dcId,
-                    loggers: this._log,
-                    isTestServer: this.session.isTestServer,
-                    isPremium: hasAuthKey ? isPremium : false,
-                }));
+                }), false);
 
                 if (this.session.dcId !== dcId && !sender._authenticated) {
                     // Prevent another connection from trying to export the auth key while we're doing it
@@ -732,11 +674,7 @@ class TelegramClient {
             dcId,
             senderIndex: index,
             retries: this._connectionRetries,
-            retriesToFallback: this._connectionRetriesToFallback,
             delay: this._retryDelay,
-            retryMainConnectionDelay: this._retryMainConnectionDelay,
-            shouldForceHttpTransport: this._shouldForceHttpTransport,
-            shouldAllowHttpTransport: this._shouldAllowHttpTransport,
             autoReconnect: this._autoReconnect,
             connectTimeout: this._timeout,
             authKeyCallback: this._authKeyCallback.bind(this),

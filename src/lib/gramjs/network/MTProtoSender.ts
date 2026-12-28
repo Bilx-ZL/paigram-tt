@@ -1,7 +1,7 @@
 import type BigInt from 'big-integer';
 
 import type { TLMessage } from '../tl/core';
-import { type Connection, HttpConnection } from './connection';
+import { type Connection } from './connection';
 
 import { RPCError, RPCMessageToError } from '../errors';
 import {
@@ -16,6 +16,7 @@ import { AuthKey } from '../crypto/AuthKey';
 import {
     BadMessageError, InvalidBufferError, SecurityError, TypeNotFoundError,
 } from '../errors/Common';
+import HttpStream from '../extensions/HttpStream';
 import PendingState from '../extensions/PendingState';
 import { sleep } from '../Helpers';
 import MessageContainer from '../tl/core/MessageContainer';
@@ -25,21 +26,18 @@ import MTProtoState from './MTProtoState';
 import RequestState, { CallableRequest } from './RequestState';
 import { Update } from '../client/TelegramClient';
 
-const LONGPOLL_MAX_WAIT = 3000;
-const LONGPOLL_MAX_DELAY = 500;
-const LONGPOLL_WAIT_AFTER = 150;
+const MIN_CONNECTION_RETRY_DELAY = 3000;
+const CONNECTION_RETRY_DELAY_MULTIPLIER = 2;
+const MAX_CONNECTION_RETRY_DELAY = 300000;
+const MAX_RETRY_DELAY_EXPONENT = 10;
 
 interface DefaultOptions {
     logger: Logger;
     retries: number;
-    retriesToFallback: number;
-    retryMainConnectionDelay: number;
     delay: number;
     dcId: number;
     senderIndex?: number;
     autoReconnect: boolean;
-    shouldForceHttpTransport: boolean;
-    shouldAllowHttpTransport: boolean;
     connectTimeout: number;
     authKeyCallback: any;
     updateCallback?: any;
@@ -68,11 +66,7 @@ export default class MTProtoSender {
     static DEFAULT_OPTIONS: Partial<DefaultOptions> = {
         logger: undefined,
         retries: Infinity,
-        retriesToFallback: 1,
         delay: 2000,
-        retryMainConnectionDelay: 10000,
-        shouldForceHttpTransport: false,
-        shouldAllowHttpTransport: false,
         autoReconnect: true,
         connectTimeout: undefined,
         authKeyCallback: undefined,
@@ -86,13 +80,7 @@ export default class MTProtoSender {
 
     _connection?: Connection;
 
-    _fallbackConnection?: Connection;
-
-    private _shouldForceHttpTransport: boolean;
-
-    private _shouldAllowHttpTransport: boolean;
-
-    private _retriesToFallback: number;
+    private _beaconUrl?: string;
 
     private readonly _log: Logger;
 
@@ -103,10 +91,6 @@ export default class MTProtoSender {
     private readonly _retries: number;
 
     private readonly _delay: number;
-
-    private _retryMainConnectionDelay: number;
-
-    private _isFallback: boolean;
 
     private readonly _authKeyCallback: any;
 
@@ -121,10 +105,6 @@ export default class MTProtoSender {
     private readonly _isExported: boolean;
 
     private _sendQueue: MessagePacker;
-
-    private _sendQueueLongPoll: MessagePacker;
-
-    private isSendingLongPoll?: boolean;
 
     private readonly _pendingAck: Set<any>;
 
@@ -141,10 +121,6 @@ export default class MTProtoSender {
     private _sendLoopHandle: any;
 
     private _recvLoopHandle: any;
-
-    private _longPollLoopHandle: any;
-
-    private _isReconnectingToMain = false;
 
     readonly authKey: AuthKey;
 
@@ -169,23 +145,18 @@ export default class MTProtoSender {
     constructor(authKey: AuthKey, opts: DefaultOptions) {
         const args = { ...MTProtoSender.DEFAULT_OPTIONS, ...opts };
         this._connection = undefined;
-        this._fallbackConnection = undefined;
-        this._shouldForceHttpTransport = args.shouldForceHttpTransport;
-        this._shouldAllowHttpTransport = args.shouldAllowHttpTransport;
+        this._beaconUrl = undefined;
         this._log = args.logger;
         this._dcId = args.dcId;
         this._senderIndex = args.senderIndex || 0;
         this._retries = args.retries;
-        this._retriesToFallback = args.retriesToFallback;
         this._delay = args.delay;
-        this._retryMainConnectionDelay = args.retryMainConnectionDelay;
         this._authKeyCallback = args.authKeyCallback;
         this._updateCallback = args.updateCallback;
         this._autoReconnectCallback = args.autoReconnectCallback;
         this._isMainSender = Boolean(args.isMainSender);
         this._isExported = Boolean(args.isExported);
         this._onConnectionBreak = args.onConnectionBreak;
-        this._isFallback = false;
         this._getShouldDebugExportedSenders = args.getShouldDebugExportedSenders;
 
         /**
@@ -209,7 +180,6 @@ export default class MTProtoSender {
          * We need to join the loops upon disconnection
          */
         this._sendLoopHandle = undefined;
-        this._longPollLoopHandle = undefined;
         this._recvLoopHandle = undefined;
 
         /**
@@ -223,7 +193,6 @@ export default class MTProtoSender {
          * Note that here we're also storing their ``_RequestState``.
          */
         this._sendQueue = new MessagePacker(this._state, this._log);
-        this._sendQueueLongPoll = new MessagePacker(this._state, this._log);
 
         /**
          * Sent states are remembered until a response is received.
@@ -283,17 +252,22 @@ export default class MTProtoSender {
     };
 
     getConnection(): Connection | undefined {
-        return this._isFallback ? this._fallbackConnection : this._connection;
+        return this._connection;
+    }
+
+    private getConnectionRetryDelay(attempt: number) {
+        const baseDelay = Math.max(this._delay, MIN_CONNECTION_RETRY_DELAY);
+        const multiplier = CONNECTION_RETRY_DELAY_MULTIPLIER ** Math.min(attempt, MAX_RETRY_DELAY_EXPONENT);
+        return Math.min(baseDelay * multiplier, MAX_CONNECTION_RETRY_DELAY);
     }
 
     /**
      * Connects to the specified given connection using the given auth key.
      * @param connection
      * @param [force]
-     * @param fallbackConnection
      * @returns {Promise<boolean>}
      */
-    async connect(connection: Connection, force: boolean, fallbackConnection?: Connection) {
+    async connect(connection: Connection, force: boolean) {
         this.userDisconnected = false;
 
         if (this._userConnected && !force) {
@@ -301,69 +275,44 @@ export default class MTProtoSender {
             return false;
         }
         this.isConnecting = true;
-        this._isFallback = this._shouldForceHttpTransport && this._shouldAllowHttpTransport;
         this._connection = connection;
-        this._fallbackConnection = fallbackConnection;
+        this._beaconUrl = HttpStream.getURL(
+            connection._ip, connection._port, connection._isTestServer, connection._isPremium,
+        );
+        let hasConnected = false;
+        let connectionError: unknown;
 
-        for (let attempt = 0; attempt < this._retries + this._retriesToFallback; attempt++) {
+        for (let attempt = 0; attempt < this._retries; attempt++) {
+            if (this.userDisconnected) break;
             try {
-                if (attempt >= this._retriesToFallback && this._shouldAllowHttpTransport) {
-                    this._isFallback = true;
-                    this.logWithIndex.warn('Using fallback connection');
-                    this._log.warn('Using fallback connection');
-                }
                 this.logWithIndex.warn('Connecting...');
-                await this._connect(this.getConnection()!);
+                await this._connect(connection);
                 this.logWithIndex.warn('Connected!');
                 if (!this._isExported) {
                     this._updateCallback?.(new UpdateConnectionState(UpdateConnectionState.connected));
                 }
+                hasConnected = true;
                 break;
             } catch (err) {
+                connectionError = err;
                 if (!this._isExported && attempt === 0) {
                     this._updateCallback?.(new UpdateConnectionState(UpdateConnectionState.disconnected));
                 }
-                this._log.error(`${this._isFallback ? 'HTTP' : 'WebSocket'} connection failed attempt: ${attempt + 1}`);
+                this._log.error(`WebSocket connection failed attempt: ${attempt + 1}`);
                 // eslint-disable-next-line no-console
                 console.error(err);
-                await sleep(this._delay);
+                if (attempt + 1 < this._retries) {
+                    await sleep(this.getConnectionRetryDelay(attempt));
+                }
             }
         }
         this.isConnecting = false;
 
-        if (this._isFallback && !this._shouldForceHttpTransport) {
-            void this.tryReconnectToMain();
+        if (!hasConnected && connectionError) {
+            throw connectionError instanceof Error ? connectionError : new Error('Connection failed');
         }
 
         return true;
-    }
-
-    async tryReconnectToMain() {
-        if (!this.isConnecting && this._isFallback && !this._isReconnectingToMain && !this.isReconnecting
-            && !this._shouldForceHttpTransport && !this._isExported) {
-            this._log.debug('Trying to reconnect to main connection');
-            this._isReconnectingToMain = true;
-            try {
-                await this._connection!.connect();
-                this._log.info('Reconnected to main connection');
-                this.logWithIndex.warn('Reconnected to main connection');
-                this.isReconnecting = true;
-                if (this._fallbackConnection) await this._disconnect(this._fallbackConnection);
-                await this.connect(this._connection!, true, this._fallbackConnection);
-                this.isReconnecting = false;
-                this._isReconnectingToMain = false;
-            } catch (e) {
-                this.isReconnecting = false;
-                this._isReconnectingToMain = false;
-                this._log.error(
-                    `Failed to reconnect to main connection, retrying in ${this._retryMainConnectionDelay}ms`,
-                );
-                await sleep(this._retryMainConnectionDelay);
-                void this.tryReconnectToMain();
-            }
-        } else {
-            await sleep(this._retryMainConnectionDelay);
-        }
     }
 
     isConnected() {
@@ -410,17 +359,12 @@ export default class MTProtoSender {
      impossible to await receive a result that was never sent.
      * @param request
      * @param abortSignal
-     * @param isLongPoll
      * @returns {RequestState}
      */
-    send<T extends CallableRequest>(request: T, abortSignal?: AbortSignal, isLongPoll = false) {
+    send<T extends CallableRequest>(request: T, abortSignal?: AbortSignal) {
         const state = new RequestState<T>(request, abortSignal);
-        if (!isLongPoll) {
-            this.logWithIndex.debug(`Send ${request.className}`);
-            this._sendQueue.append(state);
-        } else {
-            this._sendQueueLongPoll.append(state);
-        }
+        this.logWithIndex.debug(`Send ${request.className}`);
+        this._sendQueue.append(state);
         return state.promise;
     }
 
@@ -429,7 +373,7 @@ export default class MTProtoSender {
     }
 
     async sendBeacon(request: CallableRequest) {
-        if (!this._userConnected || !(this._fallbackConnection instanceof HttpConnection)) {
+        if (!this._userConnected || !this._beaconUrl) {
             throw new Error('Cannot send requests while disconnected');
         }
         const state = new RequestState(request, undefined);
@@ -440,7 +384,7 @@ export default class MTProtoSender {
         postMessage({
             type: 'sendBeacon',
             data: encryptedData,
-            url: this._fallbackConnection.href,
+            url: this._beaconUrl,
         });
     }
 
@@ -497,11 +441,6 @@ export default class MTProtoSender {
             this._recvLoopHandle = this._recvLoop();
         }
 
-        if (!this._longPollLoopHandle && connection.shouldLongPoll) {
-            this._log.debug('Starting long-poll loop');
-            this._longPollLoopHandle = this._longPollLoop();
-        }
-
         // _disconnected only completes after manual disconnection
         // or errors after which the sender cannot continue such
         // as failing to reconnect or any unexpected error.
@@ -524,47 +463,6 @@ export default class MTProtoSender {
         this._log.debug('Closing current connection...');
         this.logWithIndex.warn('Disconnecting');
         await connection.disconnect();
-    }
-
-    async _longPollLoop() {
-        while (this._userConnected && !this.isReconnecting && this._isFallback
-            && this.getConnection()!.shouldLongPoll) {
-            await this._sendQueueLongPoll.wait();
-
-            const res = await this._sendQueueLongPoll.get();
-
-            if (this.isReconnecting || !this._isFallback) {
-                this._longPollLoopHandle = undefined;
-                return;
-            }
-
-            if (!res) {
-                continue;
-            }
-            let { data } = res;
-            const { batch } = res;
-            this._log.debug(`Encrypting ${batch.length} message(s) in ${data.length} bytes for sending`);
-
-            data = await this._state.encryptMessageData(data);
-
-            try {
-                await this._fallbackConnection?.send(data);
-            } catch (e: any) {
-                this._log.error(e);
-                this._log.info('Connection closed while sending data');
-                this._longPollLoopHandle = undefined;
-                this.isSendingLongPoll = false;
-                if (!this.userDisconnected) {
-                    this.reconnect();
-                }
-                return;
-            }
-
-            this.isSendingLongPoll = false;
-            this.checkLongPoll();
-        }
-
-        this._longPollLoopHandle = undefined;
     }
 
     /**
@@ -601,15 +499,6 @@ export default class MTProtoSender {
             // more messages to be added to the send queue.
             await this._sendQueue.wait();
 
-            if (this._isFallback) {
-                // We don't long-poll on main loop, instead we have a separate loop for that
-                this.send(new Api.HttpWait({
-                    maxDelay: 0,
-                    waitAfter: 0,
-                    maxWait: 0,
-                }));
-            }
-
             // If we've had new ACKs appended while waiting for messages to send, add them to queue
             appendAcks();
 
@@ -626,12 +515,12 @@ export default class MTProtoSender {
 
             for (const state of batch) {
                 if (!Array.isArray(state)) {
-                    if (state.request.classType === 'request' && state.request.className !== 'HttpWait') {
+                    if (state.request.classType === 'request') {
                         this._pendingState.set(state.msgId!, state);
                     }
                 } else {
                     for (const s of state) {
-                        if (s.request.classType === 'request' && s.request.className !== 'HttpWait') {
+                        if (s.request.classType === 'request') {
                             this._pendingState.set(s.msgId, s);
                         }
                     }
@@ -661,20 +550,6 @@ export default class MTProtoSender {
                 }
                 return;
             } finally {
-                for (const state of batch) {
-                    if (!Array.isArray(state)) {
-                        if (state.request.className === 'HttpWait') {
-                            state.resolve?.();
-                        }
-                    } else {
-                        for (const s of state) {
-                            if (s.request.className === 'HttpWait') {
-                                state.resolve?.();
-                            }
-                        }
-                    }
-                }
-
                 this.logWithIndex.debug('Encrypted messages put in a queue to be sent');
                 this._log.debug('Encrypted messages put in a queue to be sent');
             }
@@ -753,22 +628,9 @@ export default class MTProtoSender {
                     this._log.error(e);
                 }
             }
-
-            void this.checkLongPoll();
         }
 
         this._recvLoopHandle = undefined;
-    }
-
-    checkLongPoll() {
-        if (this.isSendingLongPoll || !this._isFallback) return;
-
-        this.isSendingLongPoll = true;
-        this.send(new Api.HttpWait({
-            maxDelay: LONGPOLL_MAX_DELAY,
-            waitAfter: LONGPOLL_WAIT_AFTER,
-            maxWait: LONGPOLL_MAX_WAIT,
-        }), undefined, true);
     }
 
     _handleBadAuthKey(shouldSkipForMain?: boolean) {
@@ -801,9 +663,6 @@ export default class MTProtoSender {
 
         this._pendingAck.add(message.msgId);
 
-        if (this.getConnection()!.shouldLongPoll) {
-            this._sendQueue.setReady?.(true);
-        }
         // eslint-disable-next-line require-atomic-updates
         message.obj = await message.obj;
         let handler = this._handlers[message.obj.CONSTRUCTOR_ID];
@@ -878,10 +737,6 @@ export default class MTProtoSender {
             } catch (e) {
                 if (e instanceof TypeNotFoundError) {
                     this._log.info(`Received response without parent request: ${result.body}`);
-                    return;
-                } else if (this._isFallback) {
-                    // If we're using HTTP transport, there might be a chance that the response comes through
-                    // multiple times if didn't send acknowledgment in time, so we should just ignore it
                     return;
                 }
 
@@ -1138,9 +993,8 @@ export default class MTProtoSender {
             this.isReconnecting = true;
             // TODO Should we set this?
             // this._user_connected = false
-            // we want to wait a second between each reconnect try to not flood the server with reconnects
-            // in case of internal server issues.
-            sleep(1000)
+            // Limit reconnect attempts so internal server issues do not flood the server
+            sleep(this.getConnectionRetryDelay(0))
                 .then(() => {
                     this.logWithIndex.log('Reconnecting...');
                     this._log.info('Started reconnecting');
@@ -1151,12 +1005,10 @@ export default class MTProtoSender {
 
     async _reconnect() {
         const currentConnection = this._connection!;
-        const currentFallbackConnection = this._fallbackConnection;
         this._log.debug('Closing current connection...');
         try {
             this.logWithIndex.warn('[Reconnect] Closing current connection...');
             if (currentConnection) await this._disconnect(currentConnection);
-            if (currentFallbackConnection) await this._disconnect(currentFallbackConnection);
         } catch (err: any) {
             this._log.warn(err);
         }
@@ -1174,16 +1026,7 @@ export default class MTProtoSender {
             isTestServer: currentConnection._isTestServer,
             isPremium: currentConnection._isPremium,
         });
-        // @ts-ignore
-        const newFallbackConnection = new this._fallbackConnection.constructor({
-            ip: currentConnection._ip,
-            port: currentConnection._port,
-            dcId: currentConnection._dcId,
-            loggers: currentConnection._log,
-            isTestServer: currentConnection._isTestServer,
-            isPremium: currentConnection._isPremium,
-        });
-        await this.connect(newConnection, true, newFallbackConnection);
+        await this.connect(newConnection, true);
 
         this.isReconnecting = false;
         this._sendQueue.prepend(this._pendingState.values());

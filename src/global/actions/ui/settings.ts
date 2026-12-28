@@ -13,7 +13,7 @@ import { updatePeerColors } from '../../../util/theme';
 import { IS_IOS } from '../../../util/windowEnvironment';
 import { callApi, setShouldEnableDebugLog } from '../../../api/gramjs';
 import {
-  addActionHandler, getActions, getGlobal, setGlobal,
+  addActionHandler, getActions,
 } from '../../index';
 import { replaceSettings, replaceThemeSettings } from '../../reducers';
 import { updateTabState } from '../../reducers/tabs';
@@ -72,28 +72,6 @@ addCallback((global: GlobalState) => {
 
   if (settings.canDisplayChatInTitle !== prevSettings.canDisplayChatInTitle) {
     updatePageTitle();
-  }
-
-  if (settings.shouldForceHttpTransport !== prevSettings.shouldForceHttpTransport) {
-    callApi('setForceHttpTransport', Boolean(settings.shouldForceHttpTransport));
-  }
-
-  if (settings.shouldAllowHttpTransport !== prevSettings.shouldAllowHttpTransport) {
-    callApi('setAllowHttpTransport', Boolean(settings.shouldAllowHttpTransport));
-    if (!settings.shouldAllowHttpTransport && settings.shouldForceHttpTransport) {
-      global = getGlobal();
-      global = {
-        ...global,
-        settings: {
-          ...global.settings,
-          byKey: {
-            ...global.settings.byKey,
-            shouldForceHttpTransport: false,
-          },
-        },
-      };
-      setGlobal(global);
-    }
   }
 
   if (settings.shouldDebugExportedSenders !== prevSettings.shouldDebugExportedSenders) {

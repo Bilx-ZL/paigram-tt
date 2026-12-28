@@ -18,7 +18,7 @@ import type {
 
 import {
   APP_CODE_NAME,
-  DEBUG, DEBUG_GRAMJS, IS_TEST, LANG_PACK, UPLOAD_WORKERS,
+  DEBUG, DEBUG_GRAMJS, IS_TEST, LANG_PACK, TELEGRAM_API_HASH, TELEGRAM_API_ID, UPLOAD_WORKERS,
 } from '../../../config';
 import { pause } from '../../../util/schedulers';
 import {
@@ -75,8 +75,7 @@ export async function init(initialArgs: ApiInitialArgs) {
 
   const {
     userAgent, platform, sessionData, isWebmSupported, maxBufferSize, webAuthToken, dcId,
-    mockScenario, shouldForceHttpTransport, shouldAllowHttpTransport,
-    shouldDebugExportedSenders, langCode, isTestServerRequested,
+    mockScenario, shouldDebugExportedSenders, langCode, isTestServerRequested,
   } = initialArgs;
 
   const session = new sessions.CallbackSession(sessionData, onSessionUpdate);
@@ -88,8 +87,8 @@ export async function init(initialArgs: ApiInitialArgs) {
 
   client = new TelegramClient(
     session,
-    Number(process.env.TELEGRAM_API_ID),
-    process.env.TELEGRAM_API_HASH,
+    TELEGRAM_API_ID,
+    TELEGRAM_API_HASH,
     {
       deviceModel: navigator.userAgent || userAgent || DEFAULT_USER_AGENT,
       systemVersion: platform || DEFAULT_PLATFORM,
@@ -97,8 +96,6 @@ export async function init(initialArgs: ApiInitialArgs) {
       useWSS: true,
       additionalDcsDisabled: IS_TEST,
       shouldDebugExportedSenders,
-      shouldForceHttpTransport,
-      shouldAllowHttpTransport,
       dcId,
       langPack: LANG_PACK,
       langCode,
@@ -558,14 +555,6 @@ async function repairStoryMedia(peerId: string, storyId: number) {
     });
   });
   return true;
-}
-
-export function setForceHttpTransport(forceHttpTransport: boolean) {
-  client.setForceHttpTransport(forceHttpTransport);
-}
-
-export function setAllowHttpTransport(allowHttpTransport: boolean) {
-  client.setAllowHttpTransport(allowHttpTransport);
 }
 
 export function setShouldDebugExportedSenders(value: boolean) {

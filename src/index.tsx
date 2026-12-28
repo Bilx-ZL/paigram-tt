@@ -1,3 +1,4 @@
+import './polyfills';
 import './util/handleError';
 import './util/setupServiceWorker';
 import './global/init';

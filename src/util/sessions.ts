@@ -3,6 +3,7 @@ import type { ApiSessionData } from '../api/types';
 import {
   DEBUG, IS_SCREEN_LOCKED_CACHE_KEY,
   SESSION_USER_KEY,
+  TEST_SESSION,
 } from '../config';
 
 const DC_IDS = [1, 2, 3, 4, 5];
@@ -92,7 +93,7 @@ export function loadStoredSession(): ApiSessionData | undefined {
 }
 
 export function importTestSession() {
-  const sessionJson = process.env.TEST_SESSION!;
+  const sessionJson = TEST_SESSION!;
   try {
     const sessionData = JSON.parse(sessionJson) as ApiSessionData & { userId: string };
     storeSession(sessionData, sessionData.userId);

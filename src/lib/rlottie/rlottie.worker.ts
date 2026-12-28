@@ -2,15 +2,8 @@ import { inflate } from 'pako/dist/pako_inflate';
 
 import type { CancellableCallback } from '../../util/PostMessageConnector';
 
+import Module, { allocate, intArrayFromString } from './rlottie-wasm';
 import { createWorkerInterface } from '../../util/createPostMessageInterface';
-
-importScripts(new URL('./rlottie-wasm.js', import.meta.url));
-
-declare const Module: any;
-
-declare function allocate(...args: any[]): string;
-
-declare function intArrayFromString(str: String): string;
 
 let rLottieApi: Record<string, Function>;
 const rLottieApiPromise = new Promise<void>((resolve) => {

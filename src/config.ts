@@ -6,34 +6,38 @@ import type {
 } from './types';
 
 export const APP_CODE_NAME = 'A';
-export const APP_NAME = process.env.APP_NAME || `Teamgram Web ${APP_CODE_NAME}`;
-export const RELEASE_DATETIME = process.env.RELEASE_DATETIME;
+export const APP_ENV = import.meta.env.TG_APP_ENV;
+export const APP_NAME = import.meta.env.TG_APP_NAME || `Teamgram Web ${APP_CODE_NAME}`;
+export const RELEASE_DATETIME = import.meta.env.TG_RELEASE_DATETIME;
 
 export const PRODUCTION_HOSTNAME = 'web.teamgram.net';
 export const PRODUCTION_URL = 'https://web.teamgram.net/a';
 export const WEB_VERSION_BASE = 'https://web.teamgram.net/'; // Used to redirect to other versions
-export const BASE_URL = process.env.BASE_URL;
+export const BASE_URL = import.meta.env.TG_PUBLIC_URL;
 
-export const IS_MOCKED_CLIENT = process.env.APP_MOCKED_CLIENT === '1';
-export const IS_TEST = process.env.APP_ENV === 'test';
-export const IS_PERF = process.env.APP_ENV === 'perf';
-export const IS_BETA = process.env.APP_ENV === 'staging';
-export const IS_PACKAGED_ELECTRON = process.env.IS_PACKAGED_ELECTRON;
+export const IS_MOCKED_CLIENT = import.meta.env.TG_APP_MOCKED_CLIENT === '1';
+export const IS_TEST = APP_ENV === 'test';
+export const IS_PERF = APP_ENV === 'perf';
+export const IS_BETA = APP_ENV === 'staging';
+export const IS_PACKAGED_ELECTRON = import.meta.env.TG_IS_PACKAGED_ELECTRON === 'true';
 
-export const DEBUG = process.env.APP_ENV !== 'production';
+export const DEBUG = APP_ENV !== 'production';
 export const DEBUG_MORE = false;
 export const DEBUG_LOG_FILENAME = 'tt-log.json';
 export const STRICTERDOM_ENABLED = DEBUG;
 export const BOT_VERIFICATION_PEERS_LIMIT = 20;
 
 export const BETA_CHANGELOG_URL = 'https://telegra.ph/WebA-Beta-03-20';
-export const ELECTRON_HOST_URL = process.env.ELECTRON_HOST_URL!;
+export const ELECTRON_HOST_URL = import.meta.env.TG_ELECTRON_HOST_URL;
 
 export const DEBUG_ALERT_MSG = 'Shoot!\nSomething went wrong, please see the error details in Dev Tools Console.';
 export const DEBUG_GRAMJS = false;
 
-export const PAGE_TITLE = process.env.APP_TITLE!;
+export const PAGE_TITLE = import.meta.env.TG_APP_TITLE;
 export const INACTIVE_MARKER = '[Inactive]';
+export const TELEGRAM_API_ID = Number(import.meta.env.TG_TELEGRAM_API_ID);
+export const TELEGRAM_API_HASH = import.meta.env.TG_TELEGRAM_API_HASH;
+export const TEST_SESSION = import.meta.env.TG_TEST_SESSION;
 
 export const DEBUG_PAYMENT_SMART_GLOCAL = false;
 

@@ -4,6 +4,21 @@ declare module '*.module.scss';
 
 declare const APP_VERSION: string;
 declare const APP_REVISION: string;
+declare const CHANGELOG_DATETIME: number | undefined;
+
+interface ImportMetaEnv {
+  readonly TG_APP_ENV: string;
+  readonly TG_APP_MOCKED_CLIENT: string;
+  readonly TG_APP_NAME?: string;
+  readonly TG_APP_TITLE: string;
+  readonly TG_PUBLIC_URL: string;
+  readonly TG_ELECTRON_HOST_URL: string;
+  readonly TG_IS_PACKAGED_ELECTRON: string;
+  readonly TG_RELEASE_DATETIME: string;
+  readonly TG_TELEGRAM_API_HASH?: string;
+  readonly TG_TELEGRAM_API_ID?: string;
+  readonly TG_TEST_SESSION?: string;
+}
 
 declare namespace React {
   interface HTMLAttributes {
@@ -65,9 +80,21 @@ declare module '*.png';
 declare module '*.svg';
 declare module '*.tgs';
 declare module '*.wasm';
+declare module '*.wasm?url' {
+  const url: string;
+  export default url;
+}
 declare module '*.strings';
+declare module '*.strings?raw' {
+  const content: string;
+  export default content;
+}
 
 declare module '*.txt' {
+  const content: string;
+  export default content;
+}
+declare module '*.txt?raw' {
   const content: string;
   export default content;
 }

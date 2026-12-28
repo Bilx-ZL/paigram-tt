@@ -21,7 +21,7 @@ import { oldTranslate } from '../../../util/oldLangProvider';
 import parseHtmlAsFormattedText from '../../../util/parseHtmlAsFormattedText';
 import { getServerTime } from '../../../util/serverTime';
 import { IS_TOUCH_ENV } from '../../../util/windowEnvironment';
-import versionNotification from '../../../versionNotification.txt';
+import versionNotification from '../../../versionNotification.txt?raw';
 import {
   getIsSavedDialog,
   getMediaFilename,

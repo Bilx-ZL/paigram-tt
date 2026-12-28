@@ -93,7 +93,7 @@ export function initApi(onUpdate: OnApiUpdate, initialArgs: ApiInitialArgs) {
       console.log('>>> START LOAD WORKER');
     }
 
-    worker = new Worker(new URL('./worker.ts', import.meta.url));
+    worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     subscribeToWorker(onUpdate);
 
     if (initialArgs.platform === 'iOS') {

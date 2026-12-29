@@ -36,6 +36,7 @@ import {
   selectUserFullInfo,
 } from '../../../global/selectors';
 import { copyTextToClipboard } from '../../../util/clipboard';
+import { formatInviteLink } from '../../../util/inviteLinks';
 import { formatPhoneNumberWithCode } from '../../../util/phoneNumber';
 import stopEvent from '../../../util/stopEvent';
 import { extractCurrentThemeParams } from '../../../util/themeStyle';
@@ -496,7 +497,7 @@ export default memo(withGlobal<OwnProps>(
 
     const botVerification = userFullInfo?.botVerification || chatFullInfo?.botVerification;
 
-    const chatInviteLink = chatFullInfo?.inviteLink;
+    const chatInviteLink = chatFullInfo?.inviteLink ? formatInviteLink(chatFullInfo.inviteLink) : undefined;
     const description = userFullInfo?.bio || chatFullInfo?.about;
 
     const canInviteUsers = chat && !user && (

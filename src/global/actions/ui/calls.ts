@@ -8,6 +8,7 @@ import type {
 import { requestNextMutation } from '../../../lib/fasterdom/fasterdom';
 import { copyTextToClipboard } from '../../../util/clipboard';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
+import { formatInviteLink } from '../../../util/inviteLinks';
 import { omit } from '../../../util/iteratees';
 import * as langProvider from '../../../util/oldLangProvider';
 import safePlay from '../../../util/safePlay';
@@ -198,7 +199,7 @@ addActionHandler('createGroupCallInviteLink', async (global, actions, payload): 
     return;
   }
 
-  copyTextToClipboard(inviteLink);
+  copyTextToClipboard(hasPublicUsername ? inviteLink : formatInviteLink(inviteLink));
   actions.showNotification({
     message: {
       key: 'LinkCopied',

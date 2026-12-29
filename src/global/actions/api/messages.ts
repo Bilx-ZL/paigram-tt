@@ -40,6 +40,7 @@ import {
 import { ensureProtocol, isMixedScriptUrl } from '../../../util/browser/url';
 import { copyTextToClipboardFromPromise } from '../../../util/clipboard';
 import { isDeepLink } from '../../../util/deepLinkParser';
+import { formatInviteLink } from '../../../util/inviteLinks';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import {
   areSortedArraysIntersecting,
@@ -452,7 +453,8 @@ addActionHandler('sendMessage', (global, actions, payload): ActionReturnType => 
 addActionHandler('sendInviteMessages', async (global, actions, payload): Promise<void> => {
   const { chatId, userIds, tabId = getCurrentTabId() } = payload;
   const chatFullInfo = selectChatFullInfo(global, chatId);
-  if (!chatFullInfo?.inviteLink) {
+  const inviteLink = chatFullInfo?.inviteLink;
+  if (!inviteLink) {
     return undefined;
   }
   const userFullNames: string[] = [];
@@ -467,7 +469,7 @@ addActionHandler('sendInviteMessages', async (global, actions, payload): Promise
     }
     return sendMessage(global, {
       chat,
-      text: chatFullInfo.inviteLink,
+      text: formatInviteLink(inviteLink),
     });
   }));
   return actions.showNotification({

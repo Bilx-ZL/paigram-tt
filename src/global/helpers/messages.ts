@@ -19,6 +19,7 @@ import {
   CONTENT_NOT_SUPPORTED,
   LOTTIE_STICKER_MIME_TYPE,
   RE_LINK_TEMPLATE,
+  RE_PG_LINK_TEMPLATE,
   SERVICE_NOTIFICATIONS_USER_ID,
   SUPPORTED_AUDIO_CONTENT_TYPES,
   SUPPORTED_PHOTO_CONTENT_TYPES,
@@ -36,7 +37,7 @@ import {
 } from './chats';
 import { getMainUsername, getUserFirstOrLastName, getUserFullName } from './users';
 
-const RE_LINK = new RegExp(RE_LINK_TEMPLATE, 'i');
+const RE_LINK = new RegExp(`${RE_LINK_TEMPLATE}|${RE_PG_LINK_TEMPLATE}`, 'i');
 
 export function getMessageHtmlId(messageId: number, index?: number) {
   const parts = ['message', messageId.toString().replace('.', '-'), index].filter(Boolean);
@@ -167,7 +168,7 @@ export function getFirstLinkInMessage(message: ApiMessage) {
 
   return {
     url: match[0],
-    domain: match[3],
+    domain: match[3] || 'pg',
   };
 }
 
@@ -181,7 +182,7 @@ export function matchLinkInMessageText(message: ApiMessage) {
 
   return {
     url: match[0],
-    domain: match[3],
+    domain: match[3] || 'pg',
   };
 }
 

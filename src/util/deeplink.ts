@@ -3,7 +3,7 @@ import { getActions } from '../global';
 import type { ApiChatType, ApiFormattedText } from '../api/types';
 import type { DeepLinkMethod } from './deepLinkParser';
 
-import { API_CHAT_TYPES, RE_TG_LINK } from '../config';
+import { API_CHAT_TYPES, RE_PG_LINK } from '../config';
 import { tryParseDeepLink } from './deepLinkParser';
 import { IS_BAD_URL_PARSER } from './windowEnvironment';
 
@@ -75,28 +75,30 @@ export const processDeepLink = (url: string): boolean => {
       case 'giftUniqueLink':
         actions.openUniqueGiftBySlug({ slug: parsedLink.slug });
         return true;
+      case 'joinChatLink':
+        actions.checkChatInvite({ hash: parsedLink.hash });
+        return true;
       default:
         break;
     }
   }
 
-  if (!url.match(RE_TG_LINK)) {
+  if (!url.match(RE_PG_LINK)) {
     return false;
   }
 
-  const urlToParse = IS_BAD_URL_PARSER ? url.replace(/^tg2:\/\//, 'https://') : url;
+  const urlToParse = IS_BAD_URL_PARSER ? url.replace(/^pg:\/\//, 'https://') : url;
 
   const {
     protocol, searchParams, hostname,
   } = new URL(urlToParse);
 
-  if (protocol !== 'tg2:') return false;
+  if (protocol !== 'pg:' && !(IS_BAD_URL_PARSER && protocol === 'https:')) return false;
 
   const method = hostname as DeepLinkMethod;
   const params = Object.fromEntries(searchParams);
 
   const {
-    checkChatInvite,
     openChatByUsername,
     openChatByPhoneNumber,
     openStickerSet,
@@ -160,12 +162,6 @@ export const processDeepLink = (url: string): boolean => {
       // const {
       //   slug, color, rotation, mode, intensity, bg_color: bgColor, gradient,
       // } = params;
-      break;
-    }
-    case 'join': {
-      const { invite } = params;
-
-      checkChatInvite({ hash: invite });
       break;
     }
     case 'addemoji':

@@ -300,9 +300,11 @@ export const SUPPORTED_TRANSLATION_LANGUAGES = [
 
 // eslint-disable-next-line max-len
 export const RE_LINK_TEMPLATE = '((ftp|https?):\\/\\/)?((www\\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\\.[a-zA-Z][-a-zA-Z0-9]{1,62})\\b([-a-zA-Z0-9()@:%_+.,~#?&/=]*)';
+export const RE_PG_LINK_TEMPLATE = 'pg:\\/\\/[^\\s<>"\').,;!}\[\]]+';
 export const RE_MENTION_TEMPLATE = '(@[\\w\\d_-]+)';
-export const RE_TG_LINK = /^tg2:(\/\/)?/i;
-export const RE_TME_LINK = /^(https?:\/\/)?([-a-zA-Z0-9@:%_+~#=]{1,32}\.)?teamgram\.me/i;
+export const RE_PG_LINK = /^pg:\/\//i;
+// export const RE_TME_LINK = /^(https?:\/\/)?([-a-zA-Z0-9@:%_+~#=]{1,32}\.)?teamgram\.me/i;
+export const PG_JOIN_LINK_PREFIX = 'pg://join?invite=';
 export const RE_TELEGRAM_LINK = /^(https?:\/\/)?teamgram\.net\//i;
 export const TME_LINK_PREFIX = 'https://teamgram.me/';
 export const BOT_FATHER_USERNAME = 'botfather';

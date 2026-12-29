@@ -7,6 +7,7 @@ import type { ApiChatInviteImporter, ApiExportedInvite, ApiUser } from '../../..
 import { isChatChannel } from '../../../global/helpers';
 import { selectChat, selectTabState } from '../../../global/selectors';
 import { formatFullDate, formatMediaDateTime, formatTime } from '../../../util/dates/dateFormat';
+import { formatInviteLink } from '../../../util/inviteLinks';
 import { getServerTime } from '../../../util/serverTime';
 
 import useHistoryBack from '../../../hooks/useHistoryBack';
@@ -134,7 +135,7 @@ const ManageInviteInfo: FC<OwnProps & StateProps> = ({
         {invite && (
           <>
             <div className="section">
-              <LinkField title={invite.title} link={invite.link} className="invite-link" />
+              <LinkField title={invite.title} link={formatInviteLink(invite.link)} className="invite-link" />
               {Boolean(expireDate) && (
                 <p className="section-help">
                   {isExpired

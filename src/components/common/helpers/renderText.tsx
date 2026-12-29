@@ -4,7 +4,7 @@ import React from '../../../lib/teact/teact';
 import type { TextPart } from '../../../types';
 
 import {
-  BASE_URL, IS_PACKAGED_ELECTRON, RE_LINK_TEMPLATE, RE_MENTION_TEMPLATE,
+  BASE_URL, IS_PACKAGED_ELECTRON, RE_LINK_TEMPLATE, RE_MENTION_TEMPLATE, RE_PG_LINK_TEMPLATE,
 } from '../../../config';
 import EMOJI_REGEX from '../../../lib/twemojiRegex';
 import buildClassName from '../../../util/buildClassName';
@@ -23,7 +23,7 @@ import SafeLink from '../SafeLink';
 
 export type TextFilter = (
   'escape_html' | 'hq_emoji' | 'emoji' | 'emoji_html' | 'br' | 'br_html' | 'highlight' | 'links' |
-  'simple_markdown' | 'simple_markdown_html' | 'quote' | 'tg_links'
+  'simple_markdown' | 'simple_markdown_html' | 'quote' | 'tg_links' | 'pg_links'
   );
 
 const SIMPLE_MARKDOWN_REGEX = /(\*\*|__).+?\1/g;
@@ -71,6 +71,9 @@ export default function renderText(
 
       case 'tg_links':
         return addLinks(text, true);
+
+      case 'pg_links':
+        return addPgLinks(text);
 
       case 'simple_markdown':
         return replaceSimpleMarkdown(text, 'jsx', params?.markdownPostProcessor);
@@ -216,7 +219,37 @@ function addHighlight(textParts: TextPart[], highlight: string | undefined, isQu
   }, []);
 }
 
-const RE_LINK = new RegExp(`${RE_LINK_TEMPLATE}|${RE_MENTION_TEMPLATE}`, 'ig');
+const RE_LINK = new RegExp(`${RE_LINK_TEMPLATE}|${RE_PG_LINK_TEMPLATE}|${RE_MENTION_TEMPLATE}`, 'ig');
+const RE_PG_LINK = new RegExp(RE_PG_LINK_TEMPLATE, 'ig');
+
+function addPgLinks(textParts: TextPart[]): TextPart[] {
+  return textParts.reduce<TextPart[]>((result, part) => {
+    if (typeof part !== 'string') {
+      result.push(part);
+      return result;
+    }
+
+    const links = part.match(RE_PG_LINK);
+    if (!links?.length) {
+      result.push(part);
+      return result;
+    }
+
+    const content: TextPart[] = [];
+    let nextLink = links.shift();
+    let lastIndex = 0;
+    while (nextLink) {
+      const index = part.indexOf(nextLink, lastIndex);
+      content.push(part.substring(lastIndex, index));
+      content.push(<SafeLink text={nextLink} url={nextLink} />);
+      lastIndex = index + nextLink.length;
+      nextLink = links.shift();
+    }
+    content.push(part.substring(lastIndex));
+
+    return [...result, ...content];
+  }, []);
+}
 
 function addLinks(textParts: TextPart[], allowOnlyTgLinks?: boolean): TextPart[] {
   return textParts.reduce<TextPart[]>((result, part) => {

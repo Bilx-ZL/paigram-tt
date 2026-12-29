@@ -297,6 +297,7 @@ function renderMessagePart({
   if (!asPreview) {
     filters.push('br');
   }
+  filters.push('pg_links');
 
   if (highlight) {
     filters.push('highlight');

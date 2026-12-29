@@ -9,6 +9,7 @@ import type { ApiChat } from '../../../api/types';
 import { ManagementProgress } from '../../../types';
 
 import { PURCHASE_USERNAME, TME_LINK_PREFIX, USERNAME_PURCHASE_ERROR } from '../../../config';
+import { formatInviteLink } from '../../../util/inviteLinks';
 import { isChatChannel, isChatPublic } from '../../../global/helpers';
 import {
   selectChat, selectChatFullInfo,
@@ -213,7 +214,7 @@ const ManageChatPrivacyType: FC<OwnProps & StateProps> = ({
           <div className="section" dir={lang.isRtl ? 'rtl' : undefined}>
             {privateInviteLink ? (
               <>
-                <LinkField link={privateInviteLink} className="invite-link" />
+                <LinkField link={formatInviteLink(privateInviteLink)} className="invite-link" />
                 <p className="section-info" dir={lang.isRtl ? 'rtl' : undefined}>
                   {lang(`${langPrefix1}PrivateLinkHelp`)}
                 </p>

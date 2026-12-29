@@ -1,6 +1,6 @@
 import type { ThreadId } from '../types';
 
-import { RE_TG_LINK, RE_TME_LINK } from '../config';
+import { RE_PG_LINK } from '../config';
 import { toChannelId } from '../global/helpers';
 import { ensureProtocol } from './browser/url';
 import { parseTimestampDuration } from './dates/timestamp';
@@ -103,6 +103,11 @@ interface GiftUniqueLink {
   slug: string;
 }
 
+interface JoinChatLink {
+  type: 'joinChatLink';
+  hash: string;
+}
+
 type DeepLink =
   TelegramPassportLink |
   LoginCodeLink |
@@ -116,7 +121,8 @@ type DeepLink =
   PremiumReferrerLink |
   PremiumMultigiftLink |
   ChatBoostLink |
-  GiftUniqueLink;
+  GiftUniqueLink |
+  JoinChatLink;
 
 type BuilderParams<T extends DeepLink> = Record<keyof Omit<T, 'type'>, string | undefined>;
 type BuilderReturnType<T extends DeepLink> = T | undefined;
@@ -133,7 +139,7 @@ type PublicMessageLinkBuilderParams = Omit<BuilderParams<PublicMessageLink>, 'is
 const ELIGIBLE_HOSTNAMES = new Set(['teamgram.me']);
 
 export function isDeepLink(link: string): boolean {
-  return Boolean(link.match(RE_TME_LINK) || link.match(RE_TG_LINK));
+  return Boolean(link.match(RE_PG_LINK));
 }
 
 export function tryParseDeepLink(link: string): DeepLink | undefined {
@@ -156,8 +162,8 @@ function parseDeepLink(url: string) {
     const urlParsed = new URL(correctUrl);
     return parseHttpLink(urlParsed);
   }
-  if (correctUrl.startsWith('tg2:')) {
-    const urlToParse = IS_BAD_URL_PARSER ? correctUrl.replace(/^tg2:\/\//, 'https://') : correctUrl;
+  if (correctUrl.startsWith('pg:')) {
+    const urlToParse = IS_BAD_URL_PARSER ? correctUrl.replace(/^pg:\/\//, 'https://') : correctUrl;
     const urlParsed = new URL(urlToParse);
     return parseTgLink(urlParsed);
   }
@@ -239,6 +245,8 @@ function parseTgLink(url: URL) {
       return buildChatBoostLink({ username: queryParams.domain, id: queryParams.channel });
     case 'giftUniqueLink':
       return buildGiftUniqueLink({ slug: queryParams.slug });
+    case 'joinChatLink':
+      return buildJoinChatLink({ hash: queryParams.invite });
     default:
       break;
   }
@@ -444,6 +452,9 @@ function getTgDeepLinkType(
       return 'chatBoostLink';
     case 'nft':
       return 'giftUniqueLink';
+    case 'join':
+      if (queryParams.invite) return 'joinChatLink';
+      break;
     default:
       break;
   }
@@ -646,6 +657,21 @@ function buildBusinessChatLink(params: BuilderParams<BusinessChatLink>): Builder
   return {
     type: 'businessChatLink',
     slug,
+  };
+}
+
+function buildJoinChatLink(params: BuilderParams<JoinChatLink>): BuilderReturnType<JoinChatLink> {
+  const {
+    hash,
+  } = params;
+
+  if (!hash) {
+    return undefined;
+  }
+
+  return {
+    type: 'joinChatLink',
+    hash,
   };
 }
 

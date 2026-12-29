@@ -4,7 +4,6 @@ import React, { memo, useMemo } from '../../../lib/teact/teact';
 import type { ApiKeyboardButton, ApiMessage } from '../../../api/types';
 import type { ActionPayloads } from '../../../global/types';
 
-import { RE_TME_LINK } from '../../../config';
 import renderKeyboardButtonText from '../composer/helpers/renderKeyboardButtonText';
 
 import useOldLang from '../../../hooks/useOldLang';
@@ -26,9 +25,6 @@ const InlineButtons: FC<OwnProps> = ({ message, onClick }) => {
     const { type } = button;
     switch (type) {
       case 'url': {
-        if (!RE_TME_LINK.test(button.url)) {
-          return <Icon className="corner-icon" name="arrow-right" />;
-        }
         break;
       }
       case 'urlAuth':

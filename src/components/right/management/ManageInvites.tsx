@@ -12,6 +12,7 @@ import { getMainUsername, isChatChannel } from '../../../global/helpers';
 import { selectChat, selectTabState } from '../../../global/selectors';
 import { copyTextToClipboard } from '../../../util/clipboard';
 import { formatCountdown, MILLISECONDS_IN_DAY } from '../../../util/dates/dateFormat';
+import { formatInviteLink } from '../../../util/inviteLinks';
 import { getServerTime } from '../../../util/serverTime';
 import { LOCAL_TGS_URLS } from '../../common/helpers/animatedAssets';
 
@@ -98,7 +99,9 @@ const ManageInvites: FC<OwnProps & StateProps> = ({
 
   const chatMainUsername = useMemo(() => chat && getMainUsername(chat), [chat]);
   const primaryInvite = exportedInvites?.find(({ isPermanent }) => isPermanent);
-  const primaryInviteLink = chatMainUsername ? `${TME_LINK_PREFIX}${chatMainUsername}` : primaryInvite?.link;
+  const primaryInviteLink = chatMainUsername
+    ? `${TME_LINK_PREFIX}${chatMainUsername}`
+    : primaryInvite && formatInviteLink(primaryInvite.link);
   const temporalInvites = useMemo(() => {
     const invites = chat?.usernames ? exportedInvites : exportedInvites?.filter(({ isPermanent }) => !isPermanent);
     return invites?.sort(inviteComparator);
@@ -242,7 +245,7 @@ const ManageInvites: FC<OwnProps & StateProps> = ({
     actions.push({
       title: oldLang('Copy'),
       icon: 'copy',
-      handler: () => copyLink(invite.link),
+      handler: () => copyLink(formatInviteLink(invite.link)),
     });
 
     if (!invite.isPermanent && !invite.isRevoked) {
@@ -308,7 +311,7 @@ const ManageInvites: FC<OwnProps & StateProps> = ({
               contextActions={prepareContextActions(invite)}
               key={invite.link}
             >
-              <span className="title invite-title">{invite.title || invite.link}</span>
+              <span className="title invite-title">{invite.title || formatInviteLink(invite.link)}</span>
               <span className="subtitle" dir="auto">
                 {prepareUsageText(invite)}
               </span>
@@ -337,7 +340,7 @@ const ManageInvites: FC<OwnProps & StateProps> = ({
                 contextActions={prepareContextActions(invite)}
                 key={invite.link}
               >
-                <span className="title">{invite.title || invite.link}</span>
+                <span className="title">{invite.title || formatInviteLink(invite.link)}</span>
                 <span className="subtitle" dir="auto">
                   {prepareUsageText(invite)}
                 </span>

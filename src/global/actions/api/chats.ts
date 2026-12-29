@@ -24,7 +24,7 @@ import {
   DEBUG,
   GLOBAL_SUGGESTED_CHANNELS_ID,
   MAX_INT_32,
-  RE_TG_LINK,
+  RE_PG_LINK,
   SAVED_FOLDER_ID,
   SERVICE_NOTIFICATIONS_USER_ID,
   TME_WEB_DOMAINS,
@@ -1340,7 +1340,6 @@ addActionHandler('openTelegramLink', async (global, actions, payload): Promise<v
 
   const {
     openChatByPhoneNumber,
-    checkChatInvite,
     openStickerSet,
     openChatWithDraft,
     joinVoiceChatByLink,
@@ -1353,7 +1352,7 @@ addActionHandler('openTelegramLink', async (global, actions, payload): Promise<v
 
   if (isDeepLink(url)) {
     const isProcessed = processDeepLink(url);
-    if (isProcessed || url.match(RE_TG_LINK)) {
+    if (isProcessed || url.match(RE_PG_LINK)) {
       return;
     }
   }
@@ -1373,11 +1372,6 @@ addActionHandler('openTelegramLink', async (global, actions, payload): Promise<v
   const [part1, part2, part3] = pathname.split('/').filter(Boolean).map((part) => decodeURI(part));
   const params = Object.fromEntries(uri.searchParams);
 
-  let hash: string | undefined;
-  if (part1 === 'joinchat') {
-    hash = part2;
-  }
-
   const storyId = part2 === 's' && (Number(part3) || undefined);
 
   if (part1.match(/^\+([0-9]+)(\?|$)/)) {
@@ -1391,6 +1385,10 @@ addActionHandler('openTelegramLink', async (global, actions, payload): Promise<v
     return;
   }
 
+  if (part1 === 'joinchat' || part1.startsWith('+')) {
+    return;
+  }
+
   if (storyId) {
     openStoryViewerByUsername({
       username: part1,
@@ -1398,15 +1396,6 @@ addActionHandler('openTelegramLink', async (global, actions, payload): Promise<v
       tabId,
     });
 
-    return;
-  }
-
-  if (part1.startsWith(' ') || part1.startsWith('+')) {
-    hash = part1.substr(1, part1.length - 1);
-  }
-
-  if (hash) {
-    checkChatInvite({ hash, tabId });
     return;
   }
 

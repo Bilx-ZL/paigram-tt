@@ -1,4 +1,3 @@
-import type { ApiMessage } from '../../../api/types';
 import type {
   ActionReturnType,
   GlobalState,
@@ -8,7 +7,6 @@ import { type ActiveDownloads, FocusDirection } from '../../../types';
 
 import {
   ANIMATION_END_DELAY,
-  RELEASE_DATETIME,
   SCROLL_MAX_DURATION,
   SERVICE_NOTIFICATIONS_USER_ID,
 } from '../../../config';
@@ -18,10 +16,7 @@ import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { compact, findLast } from '../../../util/iteratees';
 import * as langProvider from '../../../util/oldLangProvider';
 import { oldTranslate } from '../../../util/oldLangProvider';
-import parseHtmlAsFormattedText from '../../../util/parseHtmlAsFormattedText';
-import { getServerTime } from '../../../util/serverTime';
 import { IS_TOUCH_ENV } from '../../../util/windowEnvironment';
-import versionNotification from '../../../versionNotification.txt?raw';
 import {
   getIsSavedDialog,
   getMediaFilename,
@@ -77,7 +72,6 @@ import { getIsMobile } from '../../../hooks/useAppLayout';
 const FOCUS_DURATION = 1500;
 const FOCUS_NO_HIGHLIGHT_DURATION = SCROLL_MAX_DURATION + ANIMATION_END_DELAY;
 const POLL_RESULT_OPEN_DELAY_MS = 450;
-const VERSION_NOTIFICATION_DURATION = 1000 * 60 * 60 * 24 * 3; // 3 days
 const SERVICE_NOTIFICATIONS_MAX_AMOUNT = 1e3;
 
 let blurTimeout: number | undefined;
@@ -757,33 +751,6 @@ addActionHandler('closePollModal', (global, actions, payload): ActionReturnType 
       isOpen: false,
     },
   }, tabId);
-});
-
-addActionHandler('checkVersionNotification', (global, actions): ActionReturnType => {
-  if (RELEASE_DATETIME && Date.now() > Number(RELEASE_DATETIME) + VERSION_NOTIFICATION_DURATION) {
-    return;
-  }
-
-  const currentVersion = APP_VERSION.split('.').slice(0, 2).join('.');
-  const { serviceNotifications } = global;
-
-  if (serviceNotifications.find(({ version }) => version === currentVersion)) {
-    return;
-  }
-
-  const message: Omit<ApiMessage, 'id'> = {
-    chatId: SERVICE_NOTIFICATIONS_USER_ID,
-    date: getServerTime(),
-    content: {
-      text: parseHtmlAsFormattedText(versionNotification, true),
-    },
-    isOutgoing: false,
-  };
-
-  actions.createServiceNotification({
-    message: message as ApiMessage,
-    version: currentVersion,
-  });
 });
 
 addActionHandler('createServiceNotification', (global, actions, payload): ActionReturnType => {

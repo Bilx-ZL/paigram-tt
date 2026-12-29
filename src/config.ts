@@ -8,7 +8,6 @@ import type {
 export const APP_CODE_NAME = 'A';
 export const APP_ENV = import.meta.env.TG_APP_ENV;
 export const APP_NAME = import.meta.env.TG_APP_NAME || `Teamgram Web ${APP_CODE_NAME}`;
-export const RELEASE_DATETIME = import.meta.env.TG_RELEASE_DATETIME;
 
 export const PRODUCTION_HOSTNAME = 'web.teamgram.net';
 export const PRODUCTION_URL = 'https://web.teamgram.net/a';

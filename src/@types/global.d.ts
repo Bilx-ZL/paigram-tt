@@ -14,7 +14,6 @@ interface ImportMetaEnv {
   readonly TG_PUBLIC_URL: string;
   readonly TG_ELECTRON_HOST_URL: string;
   readonly TG_IS_PACKAGED_ELECTRON: string;
-  readonly TG_RELEASE_DATETIME: string;
   readonly TG_TELEGRAM_API_HASH?: string;
   readonly TG_TELEGRAM_API_ID?: string;
   readonly TG_TEST_SESSION?: string;

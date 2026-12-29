@@ -77,7 +77,6 @@ export default defineConfig(({ mode }): UserConfig => {
     TG_APPLE_ICON: appleIcon,
     TG_MAIN_ICON: mainIcon,
     TG_MANIFEST: manifest,
-    TG_RELEASE_DATETIME: String(Date.now()),
     TG_TELEGRAM_API_ID: telegramApiId,
     TG_TELEGRAM_API_HASH: telegramApiHash,
     TG_TEST_SESSION: env.TEST_SESSION || '',
